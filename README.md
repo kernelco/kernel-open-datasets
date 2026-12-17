@@ -20,6 +20,9 @@ labelled windows for a model.
 pip install kernel-open-datasets
 ```
 
+It needs Python 3.11 or later ([PyPI](https://pypi.org/project/kernel-open-datasets/)). Training with windows also needs PyTorch
+(`pip install torch`, or a smaller CPU-only build from pytorch.org).
+
 ## Load a recording
 
 ```python
@@ -31,7 +34,7 @@ recordings.table  # a pandas DataFrame, one row per recording
 
 signals = recordings[0].load()  # downloads one file, then reads it from the cache
 signals.data  # (time, channel, wavelength, moment)
-signals.channels  # names, exact positions (mm) and source-detector separation
+signals.channels  # names, the headset's standard positions (mm) and source-detector separation
 signals.events  # task blocks: onset, duration, trial_type
 ```
 
@@ -46,7 +49,9 @@ tasks of each session.
 from torch.utils.data import DataLoader
 
 blocks = ["Control", "1-Back", "2-Back"]
-windows = recordings.windows(seconds=10, events=blocks).prepare()  # slow the first time
+# 20 recordings: about 1.3 GB to download and 1.4 GB prepared. All 242 would be 16 GB and 18 GB:
+# print(recordings) and print(windows) show the sizes before anything is downloaded.
+windows = recordings[:20].windows(seconds=10, events=blocks).prepare()  # slow the first time
 for batch in DataLoader(windows, batch_size=8, shuffle=True):
     batch["values"]  # (batch, time, channel, wavelength, moment)
     batch["observed_mask"]  # same shape; False where the value is missing
@@ -67,7 +72,9 @@ and the recording's `recording_id`, `participant_id`, `session_id`, `task`, `spl
 - **Splits.** `split` is by participant: all of a person's recordings are in one split. Use it rather
   than splitting windows at random, because windows from one person are alike.
 - **Length.** Windows do not overlap by default. Use `stride=` (seconds) to change that. Lengths are
-  rounded down to whole samples, and an incomplete last window is dropped.
+  rounded down to whole samples (10 s is 47 samples, 9.87 s, at 4.76 Hz), strides are rounded to
+  whole samples, and an incomplete last window is dropped. Block windows start at or after the
+  onset (plus `skip`) and end within the block.
 - **Channels.** Windows use one fixed channel list, by default the channels up to 40 mm that every
   headset in the selection has; see [Channels and headsets](https://github.com/kernelco/kernel-open-datasets#channels-and-headsets).
 - **Sampling rate.** Windows use the dataset's usual rate, and recordings made at another rate are
@@ -75,7 +82,9 @@ and the recording's `recording_id`, `participant_id`, `session_id`, `task`, `spl
 - **Scale.** Values are not normalised by default, and the three moments have very different scales.
   `normalize="recording"` scales each recording to mean 0 and standard deviation 1, per channel,
   wavelength and moment, and keeps the differences between its windows. It uses the whole recording,
-  so a model trained this way needs the whole recording at test time too.
+  so a model trained this way needs the whole recording at test time too, and a window's level
+  relative to its recording's mean also tells a model where in the recording it is (see the
+  dataset's page on drift). Missing channels are 0 in `values`: mask them before taking a log.
 
 ## Channels and headsets
 
@@ -125,8 +134,8 @@ windows = recordings.windows(seconds=10, channels=channels.query("source_y > 50"
 - **Columns.** A list has positions in mm (MNI space), `separation`, `module` (its source's
   module), `headsets` and `presence` (the share of recordings on those headsets that kept the
   channel, over all splits: to choose channels by it without using the test set, compute it on
-  the training split yourself). `recordings.channel_table` has every channel of every headset,
-  one row per headset, at that headset's positions. `channels="all"` is
+  the training split yourself). `recordings.channel_table` has every channel that any recording
+  kept, one row per headset, at that headset's positions. `channels="all"` is
   `channel_list(shared=False, max_separation=None)`.
 - **Modules.** A module moved a few mm on another headset keeps its number; one rotated or moved
   further is a different module. With mixed headsets a channel's `module` is that of the listed
@@ -144,7 +153,8 @@ windows = recordings.windows(seconds=10, channels=channels.query("source_y > 50"
 
 - **Names.** Do not match channels by name: the same optode name can be at a different place on
   another headset. `signals.channels` has each channel's names and positions, plus the
-  `channel_id` and `position_id` that windows and `signals.align(channel_list)` use.
+  `channel_id` and `position_id` that windows and `signals.align(channel_list)` use. `align`
+  gives NaN for channels a recording lacks, where windows give 0 and `observed_mask` False.
 
 ## Files on disk
 
@@ -159,13 +169,14 @@ folder in the cache at any time. `prepare()` makes the copies up front with a pr
 the first epoch is slow. `prepare(num_workers=8)` is faster, but a script then needs
 `if __name__ == "__main__":`.
 
-PyTorch is not installed with the package. With `num_workers` in Docker you may need more shared memory
-(`--shm-size=8g`).
+With `num_workers` in Docker you may need more shared memory (`--shm-size=8g`).
 
 ## Versions
 
-OpenNeuro keeps every version of a dataset, and the tables link to the files of one of them. To get the
-same data again, pass the tables' version as `revision=`, a tag or commit of the Hugging Face page.
+OpenNeuro keeps every version of a dataset, and the tables link to the files of one of them. Each
+release of the tables is tagged on the Hugging Face page with that OpenNeuro version: to get the same
+data again, pass it as `revision=`, for example `load_recordings("KernelCo/cognitive-aging",
+revision="v1.0.1")`.
 
 ## Adding a dataset
 
