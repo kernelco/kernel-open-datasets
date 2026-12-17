@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import copy
 import hashlib
+import math
 import multiprocessing
 import os
 import warnings
@@ -102,9 +104,10 @@ class Windows:
         self.transform = transform
         self.normalize = normalize
         self._stats: dict[int, np.ndarray] = {}
-        # Rounded down, so that two 10 s windows fit in a 20 s block.
+        # Rounded down, so that two 10 s windows fit in a 20 s block. The stride is a whole number
+        # of samples too, so windows are evenly spaced; by default they are back to back.
         self.length = int(seconds * sampling_rate + 1e-6)
-        self.step = (seconds if stride is None else stride) * sampling_rate
+        self.step = self.length if stride is None else round(stride * sampling_rate)
         if self.length < 1 or self.step < 1:
             raise ValueError("seconds and stride must cover at least one sample")
         id_name = key_of(self.channels)
@@ -159,9 +162,9 @@ class Windows:
             spans = [
                 (
                     row[b.recording_id],
-                    round((b.onset + self._skip) * self.sampling_rate),
+                    math.ceil((b.onset + self._skip) * self.sampling_rate - 1e-6),
                     min(
-                        round((b.onset + b.duration) * self.sampling_rate),
+                        int((b.onset + b.duration) * self.sampling_rate + 1e-6),
                         self._n_times[row[b.recording_id]],
                     ),
                     b.trial_type,
@@ -178,9 +181,7 @@ class Windows:
         )
 
     def _starts(self, first: int, end: int) -> list[int]:
-        n = int((end - first) / self.step) + 1
-        starts = [first + round(k * self.step) for k in range(n)]
-        starts = [s for s in starts if s >= 0 and s + self.length <= end]
+        starts = [s for s in range(first, end - self.length + 1, self.step) if s >= 0]
         return starts[:1] if self._per_block else starts
 
     def __repr__(self) -> str:
@@ -197,7 +198,8 @@ class Windows:
     @property
     def cache_size(self) -> int:
         """Bytes that the prepared recordings take on disk."""
-        return sum(self._n_times) * int(np.prod(self.shape[1:])) * 4
+        n_times = sum(self._n_times[r] for r in np.unique(self._recording))
+        return n_times * int(np.prod(self.shape[1:])) * 4
 
     def __len__(self) -> int:
         return len(self._start)
@@ -228,7 +230,7 @@ class Windows:
         As in PyTorch, `num_workers` above 0 uses that many processes, and a script then needs
         `if __name__ == "__main__":`.
         """
-        todo = range(len(self.recordings))
+        todo = np.unique(self._recording).tolist()  # only recordings that have windows
         if num_workers == 0:
             for r in tqdm(todo, desc="Preparing"):
                 self._prepare_with_stats(r)
@@ -237,13 +239,18 @@ class Windows:
             num_workers,
             mp_context=multiprocessing.get_context("spawn"),
             initializer=_set_windows,
-            initargs=(self,),
+            initargs=(self._without_transform(),),
         ) as pool:
             for _ in tqdm(
                 pool.map(_prepare_one, todo), total=len(todo), desc="Preparing"
             ):
                 pass
         return self
+
+    def _without_transform(self) -> Windows:
+        worker = copy.copy(self)
+        worker.transform = None
+        return worker
 
     def _prepare_with_stats(self, r: int):
         if self.normalize:

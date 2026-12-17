@@ -2,7 +2,7 @@
 pretty_name: Cognitive Aging TD-fNIRS
 license: cc0-1.0
 size_categories:
-  - 1K<n<10K
+  - 10K<n<100K
 task_categories:
   - other
 tags:
@@ -54,12 +54,13 @@ Whole-head time-domain functional near-infrared spectroscopy (TD-fNIRS) from 480
 
 This page has the metadata tables. The signals (265 GB) are on
 [OpenNeuro](https://openneuro.org/datasets/ds009191) in BIDS format, and the
-[`kernel-open-datasets`](https://github.com/kernelco/kernel-open-datasets) package downloads the recordings you need.
+[`kernel-open-datasets`](https://github.com/kernelco/kernel-open-datasets) package ([PyPI](https://pypi.org/project/kernel-open-datasets/)) downloads the recordings you need.
 
 ## Quickstart
 
 ```bash
-pip install kernel-open-datasets
+pip install kernel-open-datasets  # Python 3.11 or later
+pip install torch  # for the windows, in PyTorch; pytorch.org has a smaller CPU-only build
 ```
 
 ```python
@@ -78,7 +79,8 @@ windows[0]["values"], windows[0]["observed_mask"], windows[0]["condition"]
 [This notebook](https://github.com/kernelco/kernel-open-datasets/blob/master/examples/explore.ipynb)
 loads the tables, plots one recording and cuts labelled windows for a model.
 
-To browse the tables without the package:
+To browse the tables without the package (`pip install datasets`; they hold metadata and download
+links, not signals):
 
 ```python
 from datasets import load_dataset
@@ -116,7 +118,7 @@ If you are new to fNIRS, a simple start is to:
 
 1. keep channels with a source-detector `separation` of 15 to 40 mm: light in shorter channels mostly
    stays in the scalp, and longer ones are noisy
-2. take the logarithm of `sum`
+2. take the logarithm of `sum` (in windows, missing channels are 0: use `observed_mask` first)
 3. subtract each channel's average over the recording. This removes its constant level, but not its
    drift
 
@@ -128,11 +130,14 @@ If you are new to fNIRS, a simple start is to:
   up to 40 mm that the recording kept.
 - **`participants`**: one row per person, with age, sex, handedness, race and ethnicity.
 - **`events`**: one row per task block or rest period. Onset and duration are in seconds, and
-  `trial_type` is the condition. Individual trials and responses are not included.
-- **`channels`**: every channel of every headset, one row per headset (`device_model`) and channel.
+  `trial_type` is the condition. Responses, and the trials within a block, are not included. The
+  SNIRF files have no events of their own: they are in each recording's `events.tsv` and here, so
+  readers such as MNE's `read_raw_snirf` find none.
+- **`channels`**: every channel that at least one recording kept, one row per headset (`device_model`)
+  and channel. The `datasets` library shows it as a `train` split, but it is one table for all splits.
   Positions are in mm in MNI space (MNI152NLin2009bSym). They are standard positions for each
-  headset, not measured on each person, and so is `separation`. Channels have no names, because
-  optode names mean different places on different headsets. Rows with one `channel_id` are the same
+  headset, not measured on each person, and so is `separation`. The table has no optode names,
+  because they mean different places on different headsets. Rows with one `channel_id` are the same
   channel on different headsets (see [Headsets](#headsets)); rows with one `position_id` are at the
   same position. `module` is the module of the channel's source, and `presence` is the share of the
   headset's recordings that kept the channel.
@@ -164,8 +169,8 @@ that every headset in a selection has, which loses most PFC channels when headse
 | all recordings, any channel (missing where a headset lacks it) | 409 | 2,168 | 537 |
 
 With the last choice, which channels are missing tells a model the headset, and the headsets differ
-in age (median 61 on `Flow2.3`, 51 on `Flow2.1`, 47 on `Flow2.2`). The package's README has the
-details. Longer channels are kept less often: on `Flow2.1`, a 15–25 mm channel was kept by 84% of
+in age (median 61 on `Flow2.3`, 51 on `Flow2.1`, 47 on `Flow2.2`). The [package's README](https://github.com/kernelco/kernel-open-datasets#channels-and-headsets)
+has the details. Longer channels are kept less often: on `Flow2.1`, a 15–25 mm channel was kept by 84% of
 recordings on average, and a 35–40 mm one by 38%.
 
 ## Tasks
@@ -181,18 +186,19 @@ recordings on average, and a 35–40 mm one by 38%.
 | `intelligence` | 347 | 2.9 | Odd-one-out puzzles, easy and hard | `Easy`, `Hard` |
 | `encoding` | 345 | 2.6 | Memorise a list of words | `Encoding`, `Distractor` |
 | `retrieval` | 345 | 0.9 | Recall the words from `encoding` | `Block` |
-| `recall` | 346 | 2.9 | Remember where 2 or 4 objects were | `Load-2`, `Load-4`, one row per trial |
+| `recall` | 346 | 2.9 | Remember where 2 or 4 objects were | `Load-2`, `Load-4`; each block is one trial |
 | `palencoding` | 106 | 5.0 | Memorise pairs of items | `Encoding`, `Distractor`, `FreeRecall` |
 | `palretrieval` | 106 | 3.0 | Recognise and recall the pairs | `NewOld`, `FreeRecall`, `ForcedChoice` |
 | `resteyes` | 106 | 2.2 | Rest with eyes open and closed | `Open`, `Closed` |
 | `restinscape` | 755 | 7.3 | Rest, then watch an abstract movie | `Inscape` |
 
-Rest periods are labelled `Rest`. In some tasks, such as `nback`, they come only at the start and end.
+Rest periods are labelled `Rest`. Where they come depends on the task and its block order: in `nback`,
+for example, some recordings have one in the middle and others only at the start and end.
 
 In `cognitivebattery` the blocks are `2-Back`, `GoNoGo`, `Easy`, `Hard`, `Encoding`, `Distractor`,
 `FreeRecall`, `NewOld`, `ForcedChoice`, `TMT-practice`, `TMT-B`, `Control`, `Phonological` and
 `Semantic`. Rest periods with an instruction are `Rest-EyesOpen`, `Rest-EyesClosed` or
-`Rest-ClearMind`, and the others `Rest`.
+`Rest-ClearMind`, and the others `Rest`. `FreeRecall` is in only 55 of the 409 recordings.
 
 Participants came for 1 to 5 sessions. A session is one visit: its recordings were all made within
 about an hour, and a person's sessions are at least 6 days apart (4 weeks, typically). Session numbers
@@ -245,6 +251,8 @@ Participant codes are random, and recording dates are not included. By downloadi
 agree to OpenNeuro's terms, which include not trying to identify participants.
 
 ## Citation
+
+The paper: [Chekin et al., 2026, bioRxiv](https://doi.org/10.64898/2026.06.02.729404).
 
 ```bibtex
 @article{chekin2026brain,

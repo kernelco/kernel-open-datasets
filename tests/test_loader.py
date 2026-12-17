@@ -18,6 +18,12 @@ def load(dataset, tmp_path):
     )
 
 
+def test_version():
+    import kernel_open_datasets
+
+    assert kernel_open_datasets.__version__[0].isdigit()
+
+
 def test_selection(load):
     everything = load()
     assert len(everything) == 60
@@ -86,11 +92,12 @@ def test_window_count_and_stride(load):
     recordings = load("rest")[:2].query("sampling_rate > 4")
     # 100 samples are 21 s, and a 5 s window is 23 samples.
     assert len(recordings.windows(5)) == 4 * len(recordings)
-    overlapping = recordings.windows(5, stride=1)
-    assert len(overlapping) == 17 * len(recordings)
-    assert overlapping.table["start"].tolist()[:3] == pytest.approx([0, 1, 2], abs=0.11)
+    overlapping = recordings.windows(5, stride=1)  # 1 s is 4.76 samples: 5, evenly
+    assert len(overlapping) == 16 * len(recordings)
+    assert set(np.diff(overlapping.table["start"].to_numpy() * 4.762).round()) == {5}
     with pytest.warns(UserWarning, match="no windows"):
-        assert len(recordings.windows(60)) == 0
+        nothing = recordings.windows(60)
+    assert len(nothing) == 0 and nothing.cache_size == 0
     assert overlapping[-1]["recording_id"] == recordings[-1].id
     with pytest.raises(IndexError):
         overlapping[len(overlapping)]
@@ -288,6 +295,24 @@ def test_query_sees_the_callers_variables(load):
     chosen = recordings.query("participant_id in @ids and age >= @oldest")
     assert set(chosen.table["participant_id"]) <= set(ids)
     assert (chosen.table["age"] >= oldest).all()
+
+
+def test_block_windows_stay_inside_their_blocks(load):
+    recordings = load("rest").query("sampling_rate > 4")  # Rest 0-5 s, then Task 5-10 s
+    for skip in (0, 1):
+        windows = recordings.windows(2, events=["Rest", "Task"], skip=skip)
+        onset = windows.table["condition"].map({"Rest": 0.0, "Task": 5.0})
+        start = windows.table["start"]
+        assert (start >= onset + skip - 1e-9).all()
+        assert (
+            start + windows.length / windows.sampling_rate <= onset + 5 + 1e-9
+        ).all()
+
+
+def test_prepare_in_processes_with_a_lambda_transform(load):
+    recordings = load("rest")[:2]
+    windows = recordings.windows(5, transform=lambda x: x["age"])
+    assert windows.prepare(num_workers=2)[0] == recordings[0].info["age"]
 
 
 def test_skip_the_start_of_each_block(load):
