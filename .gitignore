@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+*.egg-info/
+dist/
+.pytest_cache/
+.local/
+examples/*.npz
