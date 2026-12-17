@@ -139,14 +139,11 @@ If you are new to fNIRS, a simple start is to:
 
 ## Headsets
 
-The data were recorded on three generations of the Kernel Flow2 headset. Each has 36 to 40 modules
-of 3 sources and 6 detectors. Their layouts are the same over the back two thirds of the head.
-At the front, some modules sit about 3 mm differently, some are rotated or moved further, and
-`Flow2.1` has two modules that the others do not; `Flow2.2` also has four extra modules at the back.
+The data were recorded on three generations of the Kernel Flow2 headset. Their layouts are the same
+except over the prefrontal cortex (PFC), where some modules are placed differently, and four extra
+modules at the back of `Flow2.2`. PFC channels below are those with `source_y` above 50 mm.
 
-![Channels up to 40 mm on each headset](headsets.png)
-
-| Headset | Recordings | Hours | Tasks | Channels up to 40 mm | Of 15–40 mm at the front |
+| Headset | Recordings | Hours | Tasks | Channels up to 40 mm | PFC channels of 15–40 mm |
 |---|---|---|---|---|---|
 | `Flow2.1` | 3,365 | 207 | all | 1,918 | 405 |
 | `Flow2.2` | 689 | 200 | `cognitivebattery`, `restinscape` | 1,810 | 239 |
@@ -154,32 +151,22 @@ At the front, some modules sit about 3 mm differently, some are rotated or moved
 | shared by all three | | | | 1,567 | 108 |
 | any of them | | | | 2,168 | 537 |
 
-"At the front" means `source_y` above 50 mm. A channel whose module sits differently on two
-headsets counts as one channel when, on every two headsets, both its ends are within 4 mm and its
-separations within 3 mm, so that it measures the same place at the same depth; it then has one
-`channel_id`. Otherwise it is a different channel.
+Channels a few mm apart on different headsets count as one channel (one `channel_id`) when both
+ends are within 4 mm and separations within 3 mm. By default the package keeps only the channels
+that every headset in a selection has, which loses most PFC channels when headsets are mixed. For
+`cognitivebattery` (344 recordings on `Flow2.2`, 34 on `Flow2.1`, 31 on `Flow2.3`):
 
-The package's default channel list for a selection is the channels up to 40 mm that all of its
-headsets share, so it loses most of the front when headsets are mixed. For `cognitivebattery`
-(344 recordings on `Flow2.2`, 34 on `Flow2.1` and 31 on `Flow2.3`) the choices are:
-
-| Choice | Recordings | Channels up to 40 mm | Of 15–40 mm at the front |
+| Choice | Recordings | Channels up to 40 mm | PFC channels of 15–40 mm |
 |---|---|---|---|
 | all recordings, shared channels | 409 | 1,567 | 108 |
 | leave out `Flow2.1` | 375 | 1,612 | 155 |
 | `Flow2.2` only | 344 | 1,810 | 239 |
 | all recordings, any channel (missing where a headset lacks it) | 409 | 2,168 | 537 |
 
-A list gives one position for a merged channel, that of `Flow2.1` when the selection includes
-it, so in `cognitivebattery` lists, which are mostly `Flow2.2` recordings, some ends are up to
-4 mm from where `Flow2.2` places them; each recording's own positions are in `signals.channels`.
-With the last choice, which channels are missing tells a model the headset, and the headsets
-differ in age: participants recorded on `Flow2.3` are older (median 61, against 51 on `Flow2.1` and
-47 on `Flow2.2`).
-
-The 40 mm limit is a convention, not a property of the data: the longer a channel, the less light
-reaches the detector, and fewer recordings keep it. On `Flow2.1`, a channel of 15–25 mm was kept by
-84% of recordings on average, one of 25–35 mm by 61%, of 35–40 mm by 38% and of 40–45 mm by 28%.
+With the last choice, which channels are missing tells a model the headset, and the headsets differ
+in age (median 61 on `Flow2.3`, 51 on `Flow2.1`, 47 on `Flow2.2`). The package's README has the
+details. Longer channels are kept less often: on `Flow2.1`, a 15–25 mm channel was kept by 84% of
+recordings on average, and a 35–40 mm one by 38%.
 
 ## Tasks
 
