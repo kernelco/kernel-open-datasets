@@ -1,6 +1,6 @@
 [project]
 name = "kernel-open-datasets"
-version = "0.1.0"
+version = "0.1.1"
 description = "Loader for Kernel's open TD-fNIRS datasets"
 readme = "README.md"
 license = "Apache-2.0"

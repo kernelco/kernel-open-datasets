@@ -11,7 +11,7 @@ Load a dataset by the name of its Hugging Face page.
 The signals are on OpenNeuro in BIDS format. This package finds recordings using the tables on
 Hugging Face, and downloads only the ones you ask for.
 
-[`examples/explore.ipynb`](examples/explore.ipynb) loads the tables, plots one recording and cuts
+[`examples/explore.ipynb`](https://github.com/kernelco/kernel-open-datasets/blob/master/examples/explore.ipynb) loads the tables, plots one recording and cuts
 labelled windows for a model.
 
 ## Install
@@ -69,7 +69,7 @@ and the recording's `recording_id`, `participant_id`, `session_id`, `task`, `spl
 - **Length.** Windows do not overlap by default. Use `stride=` (seconds) to change that. Lengths are
   rounded down to whole samples, and an incomplete last window is dropped.
 - **Channels.** Windows use one fixed channel list, by default the channels up to 40 mm that every
-  headset in the selection has; see [Channels and headsets](#channels-and-headsets).
+  headset in the selection has; see [Channels and headsets](https://github.com/kernelco/kernel-open-datasets#channels-and-headsets).
 - **Sampling rate.** Windows use the dataset's usual rate, and recordings made at another rate are
   resampled to it. Choose a different one with `sampling_rate=`.
 - **Scale.** Values are not normalised by default, and the three moments have very different scales.
@@ -133,6 +133,8 @@ windows = recordings.windows(seconds=10, channels=channels.query("source_y > 50"
   position. To average the channels of each module:
 
   ```python
+  import numpy as np
+
   module = windows.channels["module"].to_numpy()
   item = windows[0]
   x, seen = item["values"], item["observed_mask"]
