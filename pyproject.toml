@@ -1,12 +1,12 @@
 [project]
 name = "kernel-open-datasets"
-version = "0.1.0"
+version = "0.1.1"
 description = "Loader for Kernel's open TD-fNIRS datasets"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "Kernel" }]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 keywords = ["fnirs", "td-fnirs", "neuroscience", "bids", "dataset", "pytorch"]
 classifiers = [
     "Intended Audience :: Science/Research",
@@ -40,6 +40,10 @@ dev = [
     "nbconvert>=7.17.2",
     "nbformat>=5.11.1",
 ]
+
+[tool.uv]
+# The development lock only: patched versions of some dev tools need Python 3.11.5 or later.
+environments = ["python_full_version >= '3.11.5'"]
 
 [build-system]
 requires = ["hatchling>=1.27"]

@@ -11,7 +11,7 @@ Load a dataset by the name of its Hugging Face page.
 The signals are on OpenNeuro in BIDS format. This package finds recordings using the tables on
 Hugging Face, and downloads only the ones you ask for.
 
-[`examples/explore.ipynb`](examples/explore.ipynb) loads the tables, plots one recording and cuts
+[`examples/explore.ipynb`](https://github.com/kernelco/kernel-open-datasets/blob/master/examples/explore.ipynb) loads the tables, plots one recording and cuts
 labelled windows for a model.
 
 ## Install
@@ -69,7 +69,7 @@ and the recording's `recording_id`, `participant_id`, `session_id`, `task`, `spl
 - **Length.** Windows do not overlap by default. Use `stride=` (seconds) to change that. Lengths are
   rounded down to whole samples, and an incomplete last window is dropped.
 - **Channels.** Windows use one fixed channel list, by default the channels up to 40 mm that every
-  headset in the selection has; see [Channels and headsets](#channels-and-headsets).
+  headset in the selection has; see [Channels and headsets](https://github.com/kernelco/kernel-open-datasets#channels-and-headsets).
 - **Sampling rate.** Windows use the dataset's usual rate, and recordings made at another rate are
   resampled to it. Choose a different one with `sampling_rate=`.
 - **Scale.** Values are not normalised by default, and the three moments have very different scales.
@@ -88,8 +88,8 @@ more than others; see the dataset's page.
 
 The dataset was recorded on three headset generations (`device_model`): `Flow2.1` (207 hours, all
 tasks), `Flow2.2` (200 hours) and `Flow2.3` (18 hours), the last two for `cognitivebattery` and
-`restinscape` only. Their layouts are the same except at the front of the head, where some modules
-are placed differently, and four extra modules at the back of `Flow2.2`; the dataset's page shows
+`restinscape` only. Their layouts are the same except over the prefrontal cortex (PFC), where some
+modules are placed differently, and four extra modules at the back of `Flow2.2`; the dataset's page shows
 where. `recordings.channel_list()` makes a channel
 list for a selection, and `windows(channels=...)` takes one:
 
@@ -101,12 +101,12 @@ recordings.channel_list(max_separation=None)  # longer channels too; they rarely
 recordings.channel_list(merge=False)  # see below
 
 channels = recordings.channel_list(min_separation=15)
-windows = recordings.windows(seconds=10, channels=channels.query("source_y > 50"))  # the front
+windows = recordings.windows(seconds=10, channels=channels.query("source_y > 50"))  # PFC
 ```
 
 - **Which list.** With one headset, as for every task but `cognitivebattery` and `restinscape`, the
   default list has all its channels. Across headsets it keeps the channels they share: most of the
-  head, but of the channels of 15–40 mm at the front, only 108 of `Flow2.1`'s 405 are on all three
+  head, but of the PFC channels of 15–40 mm (`source_y` above 50 mm), only 108 of `Flow2.1`'s 405 are on all three
   headsets (106 of `Flow2.2`'s 239, counted at its own positions). To keep everything, use
   `shared=False`: a recording then has no data, and `observed_mask` is False, for channels its
   headset lacks (the `headsets` column of the list says which). The pattern of missing channels
@@ -119,7 +119,7 @@ windows = recordings.windows(seconds=10, channels=channels.query("source_y > 50"
   within 3 mm, so they measure the same place at the same depth. A list gives one position for a
   merged channel: that of `Flow2.1` if the selection has it, then `Flow2.2`. Separation limits use
   that position's separation, which can differ by up to 3 mm on the other headsets. `merge=False`
-  keeps each position separate (`position_id`), at the cost of fewer shared channels at the front.
+  keeps each position separate (`position_id`), at the cost of fewer shared PFC channels.
   With one headset the two are the same, and positions are that headset's own. Each recording's
   own positions are in `signals.channels`.
 - **Columns.** A list has positions in mm (MNI space), `separation`, `module` (its source's
@@ -133,6 +133,8 @@ windows = recordings.windows(seconds=10, channels=channels.query("source_y > 50"
   position. To average the channels of each module:
 
   ```python
+  import numpy as np
+
   module = windows.channels["module"].to_numpy()
   item = windows[0]
   x, seen = item["values"], item["observed_mask"]

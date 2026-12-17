@@ -1,5 +1,5 @@
-"""Draw the dataset card's figures: the channel layout and one channel during a task
-(overview.png), and the three headsets' layouts (headsets.png).
+"""Draw the dataset card's figure: the channel layout and one channel during a task
+(overview.png).
 
 python tools/make_figure.py TABLES_DIR BIDS_DIR OUT_DIR
 """
@@ -11,7 +11,6 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.collections import LineCollection  # noqa: E402
-from matplotlib.lines import Line2D  # noqa: E402
 from pathlib import Path  # noqa: E402
 
 from kernel_open_datasets import load_recordings  # noqa: E402
@@ -68,30 +67,3 @@ for m, label in enumerate(labels):
         )
 a.set_xlabel("time (s)")
 fig.savefig(out / "overview.png", dpi=160)
-
-# The three headsets: what each has, and what is not on all of them.
-everyone = load_recordings(tables, bids_dir=bids)
-shared = set(everyone.channel_list()["channel_id"])
-headsets = sorted(everyone.table["device_model"].unique())
-fig, axes = plt.subplots(1, len(headsets), figsize=(12, 5), layout="constrained")
-for ax, headset in zip(axes, headsets):
-    rows = everyone.query("device_model == @headset").channel_list()
-    for on_all, colour, width in ((True, "0.8", 0.4), (False, "#c8553d", 0.7)):
-        part = rows[rows["channel_id"].isin(shared) == on_all]
-        lines = [
-            [(r.source_x, r.source_y), (r.detector_x, r.detector_y)]
-            for r in part.itertuples()
-        ]
-        ax.add_collection(LineCollection(lines, colors=colour, linewidths=width))
-    n = (everyone.table["device_model"] == headset).sum()
-    ax.set(xlim=(-95, 95), ylim=(-130, 105), aspect="equal", xticks=[], yticks=[])
-    ax.set_title(f"{headset}: {len(rows):,} channels, {n:,} recordings", fontsize=10)
-fig.legend(
-    [Line2D([], [], color="0.8"), Line2D([], [], color="#c8553d", lw=1.5)],
-    ["on every headset", "not on every headset"],
-    loc="outside lower center",
-    ncols=2,
-    frameon=False,
-)
-fig.suptitle("Channels up to 40 mm on each headset, from above, front at the top")
-fig.savefig(out / "headsets.png", dpi=120)
